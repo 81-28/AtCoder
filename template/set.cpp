@@ -7,6 +7,7 @@
 // 使用例: 要素の順序が必要な場合（例えば、整数をソート順に保持したい場合）。
 #include <iostream>
 #include <set>
+#include <iterator> // prev()とstd::prev()用
 
 using namespace std;
 
@@ -39,6 +40,31 @@ int main() {
 
     auto it_upper = mySet.upper_bound(30); // 30より大きい最初の要素
     if (it_upper != mySet.end()) cout << "30より大きい最初の要素: " << *it_upper << endl;
+
+    // prev(): イテレータを指定回数だけ前の要素へ移動
+    // 1つ前は prev(it)、複数前は prev(it, n)（第3引数を省略すると1）
+    // std::prevはイテレータを進めず、移動後のイテレータを新しく返す
+    if (it_upper != mySet.end()) {
+        auto it_prev = prev(it_upper); // it_upperの1つ前
+        cout << "30より大きい要素の1つ前: " << *it_prev << endl;
+    }
+
+    if (!mySet.empty()) {
+        auto it_last = prev(mySet.end()); // end()から1つ前 = 最大値
+        cout << "prev(end())で得た最後の要素: " << *it_last << endl;
+
+        auto it_second_last = prev(mySet.end(), 2); // 最大値から2つ前
+        if (it_second_last != mySet.begin()) {
+            cout << "末尾から2つ前の要素: " << *it_second_last << endl;
+        }
+    }
+
+    // prev(begin())は未定義動作なので、it != mySet.begin()を確認してから使う
+    auto it_before_upper = it_upper;
+    if (it_before_upper != mySet.begin()) {
+        advance(it_before_upper, -1); // prevを使わずadvanceで前へ移動する例
+        cout << "beginより後ろの要素: " << *it_before_upper << endl;
+    }
 
     cout << "要素数: " << mySet.size() << endl; // 要素数の取得
     if (mySet.empty()) cout << "セットは空です。" << endl; // 空の確認

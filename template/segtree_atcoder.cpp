@@ -16,14 +16,16 @@ constexpr int INF = std::numeric_limits<int>::max()/4; // 約2e18
 // 汎用テンプレ
 using S=int;
 // struct S{
-//     int mx,mi;
-//     S(const int& x,const int& y) {mx=x,mi=y;}
-//     S(const int& x) {mx=mi=x;}
-//     S(){mx=-INF,mi=INF;}
+//     int mx=-INF,mi=INF;
+//     // 宣言順による辞書順比較
+//     auto operator<=>(const S&) const=default;
+//     S()=default;
+//     S(int mx,int mi):mx(mx),mi(mi){}
+//     S(int x):S(x,x){}
 // };
-S op(const S& a,const S& b){return S(a+b);}
-// S op(const S& a,const S& b){return S(max(a.mx,b.mx),min(a.mi,b.mi));}
-S e(){return S();}
+S op(const S& a,const S& b){return a+b;}
+// S op(const S& a,const S& b){return {max(a.mx,b.mx),min(a.mi,b.mi)};}
+S e(){return {};}
 
 using F=int;
 constexpr F ID=numeric_limits<F>::max()/4;
