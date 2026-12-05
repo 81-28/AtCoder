@@ -20,7 +20,7 @@ using S=int;
 //     // 宣言順による辞書順比較
 //     auto operator<=>(const S&) const=default;
 //     S()=default;
-//     S(int mx,int mi):mx(mx),mi(mi){}
+//     S(int x,int y):mx(x),mi(y){}
 //     S(int x):S(x,x){}
 // };
 S op(const S& a,const S& b){return a+b;}
