@@ -34,8 +34,10 @@ signed main(){
     cin >> a;
 
     // xをニブタン
-    // (a_l+...+a[r])/(r-l+1) < x
-    // (a_l-x)+...+(a_r-x) < 0
+    // (a[l]+...+a[r])/(r-l+1) < x
+    // (a[l]-x)+...+(a[r]-x) < 0
+    // s[r]-s[l-1] < 0
+    // s[r] < s[l-1]
     // 累積和の転倒数
 
     // [l,r)
@@ -43,7 +45,7 @@ signed main(){
     while (l+1<r) {
         int m=(l+r)/2;
         // 累積和
-        v<S> s(n+1,0);
+        vi s(n+1,0);
         rep(i,n) s[i+1]=s[i]+a[i]-m;
         // 座圧
         vi ss=s;
