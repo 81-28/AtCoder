@@ -8,10 +8,9 @@ using ll=long long;
 template<typename T>
 using v=vector<T>;
 using vi=v<int>;
-using vb=v<bool>;
-using vvb=v<vb>;
 #define rep(i,n) for(int i=0;i<(int)(n);++i)
 #define rep1(i,n) for(int i=1;i<=(int)(n);++i)
+template<typename T>inline bool chmax(T& a,const T& b){if(a<b){a=b;return 1;}return 0;}
 
 template<typename T>
 istream &operator>>(istream &is,v<T> &v){for(T &in:v)is>>in;return is;}
@@ -27,32 +26,24 @@ signed main(){
     cin >> n;
     vi a(n);
     cin >> a;
-    int ans=n*(n+1)/2;
-    // 長さm*2+1の範囲には、同じ数が3つ必ず含まれるので、良くなる
-    rep(l,n) {
-        // 1つでも良いがあったら、もう満たされる
-        bool ok=0;
-        // b[i][j]:i,jの順で現れる組みが存在するかどうか
-        // i=0だと初出
-        vvb b(m+1,vb(m+1,0));
-        for (int r=l; r<min(l+m*2,n); ++r) {
-            rep1(i,m) {
-                rep1(j,m) {
-                    if (!b[i][j]) continue;
-                    if (a[r]-j==j-i) {
-                        ok=1;
-                        break;
-                    }
-                }
-                if (ok) break;
-            }
-            if (ok) break;
-            rep1(i,m) {
-                if (b[0][i]) b[i][a[r]]=1;
-            }
-            b[0][a[r]]=1;
-            if (!ok) --ans;
+
+    // last[x]: x が最後に出現した位置
+    vi last(m+1,-1);
+    // need[x]: x が出現すれば完成する等差数列の始点の最大値
+    vi need(m+1,-1);
+    int ans=0,l=-1;
+    rep(r,n) {
+        int y=a[r];
+        // 等差数列の始点の最大値を更新
+        chmax(l,need[y]);
+        // 左端が 0,...,l の区間はすべて良い
+        ans+=l+1;
+        // x,y,z が等差数列になるような z を登録
+        rep1(x,m) {
+            int z=2*y-x;
+            if (1<=z && z<=m) chmax(need[z],last[x]);
         }
+        last[y]=r;
     }
     print(ans);
 
