@@ -1,0 +1,13 @@
+{
+    "name": "template-cursor",
+    "displayName": "Template Cursor",
+    "description": "Move the cursor to the template marker.",
+    "publisher": "local",
+    "version": "1.0.1",
+    "engines": {
+        "vscode": "^1.75.0"
+    },
+    "extensionKind": ["workspace"],
+    "activationEvents": ["onLanguage:cpp"],
+    "main": "./extension.js"
+}

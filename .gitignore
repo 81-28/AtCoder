@@ -5,3 +5,7 @@
 /venv
 /template/*.py
 /log
+
+template/.new_history.json
+template/.problems.json
+template/cursor/*.vsix

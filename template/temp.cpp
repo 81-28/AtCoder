@@ -1,5 +1,3 @@
-// 
-
 // ライブラリのテンプレート
 // https://github.com/81-28/AtCoder
 
@@ -119,8 +117,9 @@ signed main(){
 
     int t;
     cin >> t;
-    while (t--) solve();
+    while(t--)solve();// CURSOR
 
+    // BEGIN
     int n;
     cin >> n;
     string s;
@@ -166,6 +165,7 @@ signed main(){
     cin >> d;
     cout<<fixed<<setprecision(16);
     print(d);
+    // END
 
     return 0;
 }
