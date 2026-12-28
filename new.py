@@ -3,6 +3,7 @@ import re
 import json
 import time
 import hashlib
+import subprocess
 from pathlib import Path
 from urllib.request import urlopen
 from urllib.parse import urlparse
@@ -176,6 +177,21 @@ def digest(code):
     return hashlib.sha256(code.encode("utf-8")).hexdigest()
 
 
+def prefetch(path):
+    subprocess.Popen(
+        [
+            sys.executable,
+            str(ROOT.parent / "judge.py"),
+            "download",
+            str(path)
+        ],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True
+    )
+
+
 def create(tasks):
     code = load_template()
     history = []
@@ -204,6 +220,9 @@ def create(tasks):
         })
 
         print(f"Created: {path.name}")
+
+        if url:
+            prefetch(path)
 
     if history:
         HISTORY.write_text(
