@@ -177,13 +177,13 @@ def digest(code):
     return hashlib.sha256(code.encode("utf-8")).hexdigest()
 
 
-def prefetch(path):
+def prefetch(paths):
     subprocess.Popen(
         [
             sys.executable,
             str(ROOT.parent / "judge.py"),
             "download",
-            str(path)
+            *paths
         ],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
@@ -192,9 +192,25 @@ def prefetch(path):
     )
 
 
-def create(tasks):
+def create(tasks, contest=None):
+    if not tasks:
+        return
+
     code = load_template()
     history = []
+    created_dir = None
+    directory = Path.cwd()
+
+    if contest:
+        if not re.fullmatch(r"[\w.-]+", contest) or contest in (".", ".."):
+            raise ValueError("Invalid contest ID")
+
+        if directory.name != contest:
+            directory = directory / contest
+
+            if not directory.exists():
+                directory.mkdir()
+                created_dir = str(directory)
 
     for name, url in tasks:
         name = name.removesuffix(".cpp")
@@ -203,10 +219,9 @@ def create(tasks):
             print(f"Invalid name: {name}")
             continue
 
-        path = Path(f"{name}.cpp").resolve()
+        path = (directory / f"{name}.cpp").resolve()
         text = f"// {url}\n\n{code}" if url else code
 
-        # 既存ファイルは上書きしない
         try:
             with path.open("x", encoding="utf-8") as f:
                 f.write(text)
@@ -216,19 +231,28 @@ def create(tasks):
 
         history.append({
             "path": str(path),
-            "hash": digest(text)
+            "hash": digest(text),
+            "url": url
         })
 
-        print(f"Created: {path.name}")
-
-        if url:
-            prefetch(path)
+        print(f"Created: {path.relative_to(Path.cwd())}")
 
     if history:
         HISTORY.write_text(
-            json.dumps(history, indent=2),
+            json.dumps({
+                "files": history,
+                "directory": created_dir
+            }, indent=2),
             encoding="utf-8"
         )
+
+        paths = [item["path"] for item in history if item["url"]]
+
+        if paths:
+            prefetch(paths)
+
+    elif created_dir:
+        directory.rmdir()
 
     print(f"{len(history)} created.")
 
@@ -240,7 +264,14 @@ def undo():
 
     targets = []
 
-    for item in json.loads(HISTORY.read_text(encoding="utf-8")):
+    history = json.loads(HISTORY.read_text(encoding="utf-8"))
+    directory = None
+
+    if isinstance(history, dict):
+        directory = history.get("directory")
+        history = history["files"]
+
+    for item in history:
         path = Path(item["path"])
 
         if not path.exists():
@@ -258,6 +289,13 @@ def undo():
         for path in targets:
             path.unlink()
 
+        if directory:
+            try:
+                Path(directory).rmdir()
+                print(f"Removed directory: {directory}")
+            except OSError:
+                pass
+
         HISTORY.unlink()
         print(f"{len(targets)} deleted.")
 
@@ -270,7 +308,19 @@ def main():
     elif args == ["undo"]:
         undo()
     elif len(args) <= 2:
-        create(resolve(args))
+        tasks = resolve(args)
+        contest = None
+
+        if len(args) == 2 and not is_url(args[1]):
+            contest = args[0]
+        elif len(args) == 1 and not is_url(args[0]):
+            if tasks and all(
+                url.startswith(f"{ATCODER}/{args[0]}/tasks/")
+                for _, url in tasks
+            ):
+                contest = args[0]
+
+        create(tasks, contest)
     else:
         print(HELP)
 
