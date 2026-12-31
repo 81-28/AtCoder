@@ -1,8 +1,109 @@
 const vscode = require("vscode");
 const path = require("path");
 const os = require("os");
+const fs = require("fs/promises");
 
 const ROOT = path.join(os.homedir(), "_ac", "_AtCoder");
+const ARCHIVE = path.join(ROOT, "archive");
+
+function formatDate(date) {
+    const yy = String(date.getFullYear()).slice(-2);
+    const mm = String(date.getMonth() + 1).padStart(2, "0");
+    const dd = String(date.getDate()).padStart(2, "0");
+    return `${yy}_${mm}_${dd}`;
+}
+
+// 指定されたディレクトリ内に収まっているか
+function isInside(root, target) {
+    const relative = path.relative(root, target);
+
+    return relative !== ".." &&
+        !relative.startsWith(".." + path.sep) &&
+        !path.isAbsolute(relative);
+}
+
+// 相対日付をフォルダ名に変換
+function resolveFolder(folder, today) {
+    if (!/^[+-]\d+$/.test(folder)) return folder;
+
+    const date = new Date(today);
+    date.setDate(date.getDate() + Number(folder));
+
+    if (!Number.isFinite(date.getTime()) ||
+        date.getFullYear() < 2000 ||
+        date.getFullYear() > 2099) {
+        throw new Error("Invalid relative date.");
+    }
+
+    return formatDate(date);
+}
+
+// 入力から移動先を決定
+function archiveDestination(input, source, today) {
+    if (path.isAbsolute(input)) {
+        throw new Error("Use a relative path.");
+    }
+
+    if (input.includes("\0")) {
+        throw new Error("Invalid path.");
+    }
+
+    const parts = input.split("/");
+    let name = parts.pop() || path.basename(source.fsPath);
+
+    // フォルダ指定がなければ今日
+    if (!parts.length) {
+        parts.push(formatDate(today));
+    }
+
+    // 相対日付を変換
+    const folders = parts.map(folder =>
+        resolveFolder(folder, today)
+    );
+
+    if (name === "." || name === "..") {
+        throw new Error("Invalid filename.");
+    }
+
+    // .cpp は省略可能
+    if (!name.endsWith(".cpp")) {
+        name += ".cpp";
+    }
+
+    const dest = path.resolve(ARCHIVE, ...folders, name);
+
+    if (!isInside(ARCHIVE, dest)) {
+        throw new Error("Path is outside the archive.");
+    }
+
+    return vscode.Uri.file(dest);
+}
+
+// シンボリックリンクによるarchive外への移動を防止
+async function checkDestination(dest) {
+    const root = await fs.realpath(ROOT);
+    const archive = path.join(root, "archive");
+
+    let current = root;
+
+    const parts = path.relative(
+        ROOT, path.dirname(dest.fsPath)
+    ).split(path.sep);
+
+    for (const part of parts) {
+        current = path.join(current, part);
+
+        try {
+            const real = await fs.realpath(current);
+
+            if (!isInside(archive, real)) {
+                throw new Error("Path is outside the archive.");
+            }
+        } catch (e) {
+            if (e.code !== "ENOENT") throw e;
+        }
+    }
+}
 
 function activate(context) {
     console.log("Template Cursor activated");
@@ -32,44 +133,61 @@ function activate(context) {
         editor.revealRange(new vscode.Range(start, start));
     }
 
-    // 今日のアーカイブフォルダへ移動
-    async function archive() {
+    // アーカイブ
+    async function archive(custom = false) {
         const editor = vscode.window.activeTextEditor;
         if (!editor) return;
 
         const doc = editor.document;
+
         if (doc.languageId !== "cpp") return;
         if (doc.uri.scheme !== "file") return;
 
         const source = doc.uri;
 
-        const relative = path.relative(ROOT, source.fsPath);
-        if (relative.startsWith("..") || path.isAbsolute(relative)) {
+        if (!isInside(ROOT, source.fsPath)) {
             vscode.window.showWarningMessage("Not an AtCoder file.");
             return;
         }
 
-        if (relative.startsWith("template/")) return;
+        if (isInside(path.join(ROOT, "template"), source.fsPath)) {
+            return;
+        }
 
-        const now = new Date();
-        const yy = String(now.getFullYear()).slice(-2);
-        const mm = String(now.getMonth() + 1).padStart(2, "0");
-        const dd = String(now.getDate()).padStart(2, "0");
+        const today = new Date();
+        let input = "";
 
-        const directory = vscode.Uri.file(
-            path.join(ROOT, "archive", `${yy}_${mm}_${dd}`)
-        );
+        if (custom) {
+            input = await vscode.window.showInputBox({
+                title: "Archive Current File",
+                prompt: `Default: ${formatDate(today)}/${path.basename(source.fsPath)}`,
+                placeHolder: "-1/, +2/, folder/, file, -1/file, +2/folder/file",
+                validateInput: value => {
+                    try {
+                        archiveDestination(value, source, today);
+                        return undefined;
+                    } catch (e) {
+                        return e.message;
+                    }
+                }
+            });
 
-        const dest = vscode.Uri.joinPath(
-            directory,
-            path.basename(source.fsPath)
-        );
-
-        if (source.fsPath === dest.fsPath) return;
-
-        if (!(await doc.save())) return;
+            if (input === undefined) return;
+        }
 
         try {
+            const dest = archiveDestination(input, source, today);
+
+            if (source.fsPath === dest.fsPath) return;
+
+            await checkDestination(dest);
+
+            if (!(await doc.save())) return;
+
+            const directory = vscode.Uri.file(
+                path.dirname(dest.fsPath)
+            );
+
             await vscode.workspace.fs.createDirectory(directory);
 
             const edit = new vscode.WorkspaceEdit();
@@ -77,7 +195,7 @@ function activate(context) {
 
             if (await vscode.workspace.applyEdit(edit)) {
                 vscode.window.setStatusBarMessage(
-                    `Archived: ${path.basename(dest.fsPath)}`,
+                    `Archived: ${path.relative(ROOT, dest.fsPath)}`,
                     3000
                 );
             } else {
@@ -90,7 +208,12 @@ function activate(context) {
 
     context.subscriptions.push(
         vscode.window.onDidChangeActiveTextEditor(moveCursor),
-        vscode.commands.registerCommand("template-cursor.archive", archive)
+        vscode.commands.registerCommand(
+            "template-cursor.archive", () => archive(false)
+        ),
+        vscode.commands.registerCommand(
+            "template-cursor.archiveCustom", () => archive(true)
+        )
     );
 
     moveCursor(vscode.window.activeTextEditor);
